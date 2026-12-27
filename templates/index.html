@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IntelliMate</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header><h1>IntelliMate</h1><button id="new" type="button">New chat</button></header>
+  <main id="log" aria-live="polite"></main>
+  <form id="form">
+    <input id="input" placeholder="Ask anything" maxlength="4000" autocomplete="off" aria-label="Message">
+    <button>Send</button>
+  </form>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
