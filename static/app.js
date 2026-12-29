@@ -2,6 +2,7 @@ const log = document.getElementById("log");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
 const send = form.querySelector("button");
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
 const newChat = document.getElementById("new");
 let conversationId = Number(localStorage.getItem("cid")) || null;
 
@@ -17,7 +18,13 @@ function add(role, text) {
 async function loadHistory() {
   if (!conversationId) return;
   const res = await fetch(`/api/conversations/${conversationId}`);
-  if (res.ok) (await res.json()).forEach(m => add(m.role, m.content));
+  if (res.ok) {
+    (await res.json()).forEach(m => add(m.role, m.content));
+  } else if (res.status === 404) {
+    // Saved chat belongs to another account or no longer exists
+    localStorage.removeItem("cid");
+    conversationId = null;
+  }
 }
 
 form.addEventListener("submit", async e => {
@@ -31,7 +38,7 @@ form.addEventListener("submit", async e => {
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
       body: JSON.stringify({ message, conversation_id: conversationId })
     });
     const data = await res.json();
@@ -55,4 +62,29 @@ newChat.addEventListener("click", () => {
   input.focus();
 });
 
-loadHistory();
+const chats = document.getElementById("chats");
+
+async function loadChats() {
+  const res = await fetch("/api/conversations");
+  if (!res.ok) return;
+  chats.replaceChildren(new Option("Past chats", ""));
+  (await res.json()).forEach(c => chats.add(new Option(c.title, c.id)));
+  chats.value = conversationId || "";
+}
+
+chats.addEventListener("change", () => {
+  if (!chats.value || send.disabled) return;
+  conversationId = Number(chats.value);
+  localStorage.setItem("cid", conversationId);
+  log.textContent = "";
+  loadHistory();
+});
+
+form.addEventListener("submit", () => (chats.disabled = true));
+new MutationObserver(() => {
+  chats.disabled = send.disabled;
+  if (!send.disabled) loadChats();
+}).observe(send, { attributes: true });
+newChat.addEventListener("click", () => (chats.value = ""));
+
+loadHistory().then(loadChats);

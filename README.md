@@ -1,4 +1,4 @@
-# IntelliMate (stage 1: chat)
+# IntelliMate (stage 2: chat with login)
 
 1. Create the database: `createdb -U postgres intellimate` (or create it in pgAdmin)
 2. `python -m venv venv`, then activate it
@@ -8,4 +8,4 @@
 5. `flask --app app init-db`
 6. `python app.py`, then open http://127.0.0.1:5000
 
-This stage has no login, so run it only on your own computer.
+Stage 2: add SECRET_KEY to `.env`, run `flask --app app init-db` again, then register. Run locally only.

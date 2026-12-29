@@ -3,11 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>IntelliMate</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header><h1>IntelliMate</h1><button id="new" type="button">New chat</button></header>
+  <header><h1>IntelliMate</h1><div class="actions">
+    <button id="new" type="button">New chat</button>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button>Log out</button>
+    </form>
+  </div></header>
+  <select id="chats" aria-label="Past chats"></select>
   <main id="log" aria-live="polite"></main>
   <form id="form">
     <input id="input" placeholder="Ask anything" maxlength="4000" autocomplete="off" aria-label="Message">

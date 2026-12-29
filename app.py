@@ -1,11 +1,20 @@
+import os
+
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, session
 
 import db
+from auth import auth, csrf_protect, login_required
 from llm import ask_llm
 
 load_dotenv()
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ["SECRET_KEY"],
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+app.register_blueprint(auth)
+app.before_request(csrf_protect)
 
 
 @app.cli.command("init-db")
@@ -15,17 +24,25 @@ def init_db_command():
 
 
 @app.get("/")
+@login_required
 def home():
     return render_template("index.html")
 
 
 @app.get("/api/conversations/<int:conversation_id>")
+@login_required
 def history(conversation_id):
-    # Stage 2 must check that this conversation belongs to the logged-in user
+    if not db.owns_conversation(session["user_id"], conversation_id):
+        return jsonify(error="Chat not found."), 404
     return jsonify(db.get_messages(conversation_id))
 
-
+@app.get("/api/conversations")
+@login_required
+def conversations():
+    return jsonify(db.list_conversations(session["user_id"]))
+    
 @app.post("/api/chat")
+@login_required
 def chat():
     data = request.get_json(silent=True) or {}
     message = str(data.get("message", "")).strip()
@@ -34,6 +51,8 @@ def chat():
         return jsonify(error="Type a message of up to 4000 characters."), 400
     if conversation_id is not None and not isinstance(conversation_id, int):
         return jsonify(error="Invalid conversation."), 400
+    if conversation_id is not None and not db.owns_conversation(session["user_id"], conversation_id):
+        return jsonify(error="Chat not found. Click New chat."), 404
 
     previous = db.get_messages(conversation_id) if conversation_id else []
     try:
@@ -42,7 +61,7 @@ def chat():
         app.logger.exception("LLM request failed")
         return jsonify(error="The AI service didn't respond. Try again shortly."), 502
 
-    conversation_id = db.save_exchange(conversation_id, message, answer)
+    conversation_id = db.save_exchange(session["user_id"], conversation_id, message, answer)
     return jsonify(conversation_id=conversation_id, reply=answer)
 
 
