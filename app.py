@@ -8,6 +8,9 @@ from auth import auth, csrf_protect, login_required
 from llm import ask_llm
 from rag import rag, search
 
+from functools import partial
+
+import tasks
 load_dotenv()
 app = Flask(__name__)
 app.config.update(
@@ -86,7 +89,14 @@ def chat():
                  "tools or skills, include only those named there. Never add related or typical "
                  "ones. If something isn't there, say you couldn't find it.\n\nQuestion: " + message
             )
-        answer = ask_llm(previous[-10:] + [{"role": "user", "content": prompt}])
+        #answer = ask_llm(previous[-10:] + [{"role": "user", "content": prompt}])
+        answer = ask_llm(
+            previous[-10:] + [{"role": "user", "content": prompt}],
+            tasks.TOOLS,
+            partial(tasks.run_tool, session["user_id"]),
+        )
+
+
         if found:
             pages = sorted({f"{name} p.{page}" for name, page, _ in found})
             answer += "\n\nPages searched: " + ", ".join(pages)

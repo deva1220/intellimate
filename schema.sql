@@ -34,3 +34,12 @@ CREATE TABLE IF NOT EXISTS chunks (
     content TEXT NOT NULL,
     embedding vector(384) NOT NULL
 );
+
+-- Stage 4: tasks
+CREATE TABLE IF NOT EXISTS tasks (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    due_date DATE,
+    done BOOLEAN NOT NULL DEFAULT FALSE
+);
