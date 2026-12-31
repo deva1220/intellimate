@@ -2,3 +2,5 @@ flask
 psycopg[binary]
 requests
 python-dotenv
+pypdf
+sentence-transformers

@@ -88,3 +88,15 @@ new MutationObserver(() => {
 newChat.addEventListener("click", () => (chats.value = ""));
 
 loadHistory().then(loadChats);
+
+document.getElementById("delete").addEventListener("click", async () => {
+  if (!conversationId || send.disabled) return;
+  if (!confirm("Delete this chat permanently?")) return;
+  const res = await fetch(`/api/conversations/${conversationId}/delete`, {
+    method: "POST",
+    headers: { "X-CSRFToken": csrf }
+  });
+  if (!res.ok) return alert("Couldn't delete the chat.");
+  newChat.click();
+  loadChats();
+});

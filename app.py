@@ -6,14 +6,17 @@ from flask import Flask, jsonify, render_template, request, session
 import db
 from auth import auth, csrf_protect, login_required
 from llm import ask_llm
+from rag import rag, search
 
 load_dotenv()
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ["SECRET_KEY"],
     SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # 10 MB upload limit
 )
 app.register_blueprint(auth)
+app.register_blueprint(rag)
 app.before_request(csrf_protect)
 
 
@@ -36,11 +39,23 @@ def history(conversation_id):
         return jsonify(error="Chat not found."), 404
     return jsonify(db.get_messages(conversation_id))
 
+
 @app.get("/api/conversations")
 @login_required
 def conversations():
     return jsonify(db.list_conversations(session["user_id"]))
-    
+
+@app.post("/api/conversations/<int:conversation_id>/delete")
+@login_required
+def delete_conversation(conversation_id):
+    with db.connect() as conn:
+        conn.execute(
+            "DELETE FROM conversations WHERE id = %s AND user_id = %s",
+            (conversation_id, session["user_id"]),
+        )
+    return jsonify(ok=True)
+
+
 @app.post("/api/chat")
 @login_required
 def chat():
@@ -56,10 +71,28 @@ def chat():
 
     previous = db.get_messages(conversation_id) if conversation_id else []
     try:
-        answer = ask_llm(previous[-10:] + [{"role": "user", "content": message}])
+        found = search(session["user_id"], message)
+        prompt = message
+        if found:
+            excerpts = "\n\n".join(f"[{name}, page {page}] {text}" for name, page, text in found)
+            """prompt = (
+                "Excerpts from my PDFs:\n" + excerpts + "\n\nIf my question is about these "
+                "documents, answer only from the excerpts, and say you couldn't find it if "
+                "they don't cover it.\n\nQuestion: " + message
+            )"""
+            prompt = (
+                 "Excerpts from my PDFs:\n" + excerpts + "\n\nIf my question is about these "
+                 "documents, use only facts written in the excerpts. When listing items such as "
+                 "tools or skills, include only those named there. Never add related or typical "
+                 "ones. If something isn't there, say you couldn't find it.\n\nQuestion: " + message
+            )
+        answer = ask_llm(previous[-10:] + [{"role": "user", "content": prompt}])
+        if found:
+            pages = sorted({f"{name} p.{page}" for name, page, _ in found})
+            answer += "\n\nPages searched: " + ", ".join(pages)
     except Exception:
-        app.logger.exception("LLM request failed")
-        return jsonify(error="The AI service didn't respond. Try again shortly."), 502
+        app.logger.exception("Answering failed")
+        return jsonify(error="Couldn't get an answer. Try again shortly."), 502
 
     conversation_id = db.save_exchange(session["user_id"], conversation_id, message, answer)
     return jsonify(conversation_id=conversation_id, reply=answer)

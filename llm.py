@@ -12,6 +12,7 @@ def ask_llm(history):
         json={
             "model": os.environ.get("LLM_MODEL", "openai/gpt-oss-120b"),
             "messages": [{"role": "system", "content": SYSTEM}] + history,
+            "temperature": 0,
         },
         timeout=60,
     )
